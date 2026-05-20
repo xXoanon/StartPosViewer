@@ -1,3 +1,3 @@
-Buy me a coffee!
+Support me here!
 
-https://buymeacoffee.com/d050
+https://www.patreon.com/cw/d050/membership

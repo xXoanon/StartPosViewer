@@ -46,16 +46,8 @@ static std::string getNameKey(StartPosObject* sp) {
     return fmt::format("sp_name_{:.0f}_{:.0f}", p.x, p.y);
 }
 
-static std::string getDisplayName(StartPosObject* sp, size_t idx) {
-    auto it = s_nameCache.find(sp);
-    if (it != s_nameCache.end() && !it->second.empty()) return it->second;
-    auto saved = Mod::get()->getSavedValue<std::string>(getNameKey(sp), "");
-    if (!saved.empty()) {
-        s_nameCache[sp] = saved;
-        return saved;
-    }
-    return fmt::format("Start Pos {}", idx + 1);
-}
+
+
 
 static void setStartPosName(StartPosObject* sp, const std::string& name) {
     s_nameCache[sp] = name;
@@ -84,35 +76,6 @@ public:
     }
 };
 
-//name editor popup
-class NamePopup : public geode::Popup {
-    StartPosObject* m_sp = nullptr;
-    TextInput* m_input = nullptr;
-    StartPosPopup* m_parent = nullptr;
-
-    bool setup(StartPosObject* sp, StartPosPopup* parent) {
-        m_sp = sp; m_parent = parent;
-        this->setTitle("Rename Start Position");
-        m_input = TextInput::create(200.f, "Enter name...", "bigFont.fnt");
-        auto existing = Mod::get()->getSavedValue<std::string>(getNameKey(sp), "");
-        if (!existing.empty()) m_input->setString(existing);
-        m_input->setMaxCharCount(24);
-        m_buttonMenu->addChildAtPosition(m_input, Anchor::Center, {0.f, 5.f});
-
-        auto saveSpr = ButtonSprite::create("Save", "bigFont.fnt", "GJ_button_01.png", 0.8f);
-        saveSpr->setScale(0.7f);
-        auto saveBtn = CCMenuItemSpriteExtra::create(saveSpr, this, menu_selector(NamePopup::onSave));
-        m_buttonMenu->addChildAtPosition(saveBtn, Anchor::Bottom, {0.f, 25.f});
-        return true;
-    }
-    void onSave(CCObject*);
-public:
-    static NamePopup* create(StartPosObject* sp, StartPosPopup* parent) {
-        auto r = new NamePopup();
-        if (r->init(250.f, 140.f)) { r->setup(sp, parent); r->autorelease(); return r; }
-        delete r; return nullptr;
-    }
-};
 
 //speed popup and mode popup
 
@@ -172,11 +135,11 @@ protected:
     void onInfo(CCObject*) {
         geode::createQuickPopup(
             "Start Position Viewer",
-            "You can <cy>view</c> and <cl>manage</c> all of the start positions placed in the level in one place.\n\n<cp>Saved you some time? Buy me a coffee!</c>",
+            "You can <cy>view</c> and <cl>manage</c> all of the start positions placed in the level in one place.\n\n<cp>Saved you some time? Support me!</c>",
             "Cancel", "Open",
             [](auto, bool btn2) {
                 if (btn2) {
-                    geode::utils::web::openLinkInBrowser("https://buymeacoffee.com/d050");
+                    geode::utils::web::openLinkInBrowser("https://www.patreon.com/cw/d050/membership");
                 }
             },
             false
@@ -193,11 +156,13 @@ protected:
         m_scrollLayer = ScrollLayer::create({sw, sh});
         m_scrollLayer->m_cutContent = true;
         m_scrollLayer->setPosition({(bg.width - sw) / 2.f, 42.f});
+        m_scrollLayer->setID("start-pos-scroll"_spr);
         m_bgSprite->addChild(m_scrollLayer);
 
         //info button (i hope to become a millionaire because of this)
         auto infoMenu = CCMenu::create();
         infoMenu->setPosition({bg.width - 20.f, bg.height - 20.f});
+        infoMenu->setID("info-menu"_spr);
         m_bgSprite->addChild(infoMenu);
 
         auto infoSpr = CCSprite::createWithSpriteFrameName("GJ_infoIcon_001.png");
@@ -216,6 +181,7 @@ protected:
         bar->ignoreAnchorPointForPosition(false);
         bar->setAnchorPoint({0.5f, 0.5f});
         bar->setPosition({bg.width / 2.f, 28.f});
+        bar->setID("bottom-bar"_spr);
         m_bgSprite->addChild(bar);
 
         auto mkBtn = [&](const char* t, const char* s, SEL_MenuHandler cb) {
@@ -234,6 +200,7 @@ protected:
         refreshMenu->ignoreAnchorPointForPosition(false);
         refreshMenu->setAnchorPoint({1.f, 0.f});
         refreshMenu->setPosition({bg.width - 8.f, 8.f});
+        refreshMenu->setID("refresh-menu"_spr);
         m_bgSprite->addChild(refreshMenu);
 
         auto refreshSpr = CCSprite::createWithSpriteFrameName("GJ_updateBtn_001.png");
@@ -254,6 +221,7 @@ protected:
         auto card = CCNode::create();
         card->setContentSize({w, h});
         card->setAnchorPoint({0.f, 0.5f});
+        card->setID(fmt::format("start-pos-card-{}"_spr, idx).c_str());
 
         auto settings = sp->m_startSettings;
         bool off = settings ? settings->m_disableStartPos : false;
@@ -283,26 +251,36 @@ protected:
         menu->setPosition({0.f, 0.f});
         menu->setAnchorPoint({0.f, 0.f});
         menu->ignoreAnchorPointForPosition(false);
+        menu->setID(fmt::format("card-menu-{}"_spr, idx).c_str());
         card->addChild(menu);
 
-        //name and rename icon
-        auto nameLbl = CCLabelBMFont::create(getDisplayName(sp, idx).c_str(), "goldFont.fnt");
-        nameLbl->setScale(0.48f);
-        nameLbl->setAnchorPoint({0.5f, 0.5f});
-        nameLbl->setPosition({w / 2.f, h - 14.f});
-        nameLbl->limitLabelWidth(w * 0.45f, 0.48f, 0.15f);
-        card->addChild(nameLbl);
+        //inline editable name
+        auto placeholder = fmt::format("Start Pos {}", idx + 1);
+        auto nameInput = TextInput::create(w * 0.45f, placeholder.c_str(), "bigFont.fnt");
+        nameInput->setScale(0.48f);
+        nameInput->setAnchorPoint({0.5f, 0.5f});
+        nameInput->setPosition({w / 2.f, h - 14.f});
+        nameInput->setMaxCharCount(24);
+        nameInput->setID(fmt::format("name-input-{}"_spr, idx).c_str());
 
-        auto pencilSpr = CCSprite::createWithSpriteFrameName("GJ_chatBtn_001.png");
-        if (!pencilSpr) pencilSpr = CCSprite::createWithSpriteFrameName("GJ_infoBtn_001.png");
-        if (pencilSpr) {
-            pencilSpr->setScale(0.18f);
-            auto pencilBtn = CCMenuItemSpriteExtra::create(pencilSpr, this, menu_selector(StartPosPopup::onRename));
-            pencilBtn->setUserObject(sp);
-            pencilBtn->setTag(idx);
-            pencilBtn->setPosition({w / 2.f + nameLbl->getScaledContentWidth() / 2.f + 12.f, h - 14.f});
-            menu->addChild(pencilBtn);
+        //hide the background so it blends into the card
+        for (auto child : CCArrayExt<CCNode*>(nameInput->getChildren())) {
+            if (auto bg = dynamic_cast<CCScale9Sprite*>(child)) {
+                bg->setOpacity(0);
+                break;
+            }
         }
+
+        //load existing custom name (if any)
+        auto savedName = Mod::get()->getSavedValue<std::string>(getNameKey(sp), "");
+        if (!savedName.empty()) nameInput->setString(savedName);
+
+        //auto-save on every keystroke
+        nameInput->setCallback([sp](const std::string& text) {
+            setStartPosName(sp, text);
+        });
+
+        card->addChild(nameInput);
 
         //PORTALS
         if (settings) {
@@ -505,11 +483,7 @@ protected:
         refreshList(true);
     }
     void onRefresh(CCObject*) { refreshList(true); }
-    void onRename(CCObject* s) {
-        auto sp = static_cast<StartPosObject*>(static_cast<CCNode*>(s)->getUserObject());
-        if (!sp) return;
-        NamePopup::create(sp, this)->show();
-    }
+
 
     //portal icon shenanigans
     void onToggleMini(CCObject* s) {
@@ -561,16 +535,7 @@ bool StartPosPopup::s_hasScroll = false;
 //deferred implementation
 
 
-void NamePopup::onSave(CCObject*) {
-    if (!m_sp || !m_input) return;
-    setStartPosName(m_sp, m_input->getString());
-    if (m_parent) m_parent->refreshList(true);
-    
-    //fuck this shit bro i hate memory management
-    geode::queueInMainThread([this] {
-        if (this->getParent()) this->onClose(nullptr);
-    });
-}
+
 
 void PopupReopener::check(float) {
     if (!m_editorUI || !m_editorUI->m_editorLayer || !m_editorUI->m_editorLayer->m_editorUI) {
@@ -707,6 +672,7 @@ class $modify(StartPosEditorUI, EditorUI) {
             btn->setPosition({localPos.x + 20.f, localPos.y});
             btn->setScale(0.55f);
             btn->m_baseScale = 0.55f;
+            btn->setID("start-pos-viewer-btn"_spr);
         }
         return true;
     }
