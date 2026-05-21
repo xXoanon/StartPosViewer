@@ -432,6 +432,7 @@ void StartPosPopup::refreshList(bool keep) {
         lbl->setPosition({sw/2.f, sh/2.f});
         content->setContentSize({sw, sh});
         content->addChild(lbl);
+        this->setTitle("Start Positions (0)");
         return;
     }
 
@@ -450,6 +451,8 @@ void StartPosPopup::refreshList(bool keep) {
 
     if (keep) restoreScroll();
     else m_scrollLayer->scrollToTop();
+    
+    this->setTitle(fmt::format("Start Positions ({})", sps.size()));
 }
 
 void StartPosPopup::onToggle(CCObject* s) {

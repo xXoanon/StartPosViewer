@@ -8,7 +8,7 @@
 	},
 	"id": "d050.startpositionviewer",
 	"name": "Start Position Viewer",
-	"version": "v1.1.0",
+	"version": "v1.1.1",
 	"developer": "d050",
 	"description": "View and manage all start positions in the editor from a convenient panel.",
 	"tags": [

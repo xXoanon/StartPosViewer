@@ -1,3 +1,6 @@
+# 1.1.1
+- Added a counter to the panel that displays the total number of start positions in the level.
+
 # 1.1.0
 - Replaced mirror portal toggle with flip gravity toggle.
 - Refactored codebase into modular files.
