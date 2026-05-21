@@ -65,3 +65,4 @@ build-*/
 
 # Geode SDK source (local reference only)
 geode-main/
+geode docs/

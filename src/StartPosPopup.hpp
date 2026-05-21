@@ -1,0 +1,81 @@
+#pragma once
+
+#include <Geode/Geode.hpp>
+#include <Geode/ui/Popup.hpp>
+#include <Geode/ui/ScrollLayer.hpp>
+#include <Geode/ui/TextInput.hpp>
+#include <Geode/modify/EditorUI.hpp>
+
+using namespace geode::prelude;
+
+class StartPosPopup : public geode::Popup {
+protected:
+    EditorUI* m_editorUI = nullptr;
+    ScrollLayer* m_scrollLayer = nullptr;
+    float m_savedY = 0.f;
+
+    static float s_savedScroll;
+    static bool s_hasScroll;
+
+    bool setup(EditorUI* editorUI);
+    void onClose(CCObject* s) override;
+
+    void onInfo(CCObject*);
+    void onToggle(CCObject* s);
+    void onGoTo(CCObject* s);
+    void onEdit(CCObject* s);
+    void onEnableAll(CCObject*);
+    void onDisableAll(CCObject*);
+    void onRefresh(CCObject*);
+
+    void onToggleMini(CCObject* s);
+    void onToggleDual(CCObject* s);
+    void onToggleFlipGravity(CCObject* s);
+
+    void onSpeedPopup(CCObject* s);
+    void onModePopup(CCObject* s);
+
+    void setAll(bool disable);
+    void saveScroll();
+    void restoreScroll();
+
+    CCNode* createCard(StartPosObject* sp, size_t idx, float w);
+
+public:
+    static StartPosPopup* create(EditorUI* e);
+    void refreshList(bool keep = false);
+    void doRefresh();
+};
+
+class SpeedPopup : public geode::Popup {
+protected:
+    StartPosObject* m_sp;
+    StartPosPopup* m_parent;
+
+    bool init(StartPosObject* sp, StartPosPopup* parent);
+    void onSelect(CCObject* sender);
+
+public:
+    static SpeedPopup* create(StartPosObject* sp, StartPosPopup* parent);
+};
+
+class ModePopup : public geode::Popup {
+protected:
+    StartPosObject* m_sp;
+    StartPosPopup* m_parent;
+
+    bool init(StartPosObject* sp, StartPosPopup* parent);
+    void onSelect(CCObject* sender);
+
+public:
+    static ModePopup* create(StartPosObject* sp, StartPosPopup* parent);
+};
+
+class PopupReopener : public CCNode {
+    EditorUI* m_editorUI;
+public:
+    static PopupReopener* create(EditorUI* e);
+    void start();
+    void check(float);
+    void die();
+};
