@@ -4,6 +4,24 @@
 float StartPosPopup::s_savedScroll = 0.f;
 bool StartPosPopup::s_hasScroll = false;
 
+StartPosWrapper* StartPosWrapper::create(StartPosObject* sp) {
+    auto r = new StartPosWrapper();
+    r->m_sp = sp;
+    r->autorelease();
+    return r;
+}
+
+static StartPosObject* getStartPosFromSender(CCObject* sender) {
+    if (auto node = typeinfo_cast<CCNode*>(sender)) {
+        if (auto wrapper = typeinfo_cast<StartPosWrapper*>(node->getUserObject())) {
+            if (auto sp = wrapper->m_sp.lock()) {
+                return sp;
+            }
+        }
+    }
+    return nullptr;
+}
+
 
 PopupReopener* PopupReopener::create(EditorUI* e) {
     auto r = new PopupReopener();
@@ -20,7 +38,8 @@ void PopupReopener::start() {
 }
 
 void PopupReopener::check(float) {
-    if (!m_editorUI || !m_editorUI->m_editorLayer || !m_editorUI->m_editorLayer->m_editorUI) {
+    auto editorUI = m_editorUI.lock();
+    if (!editorUI || !editorUI->m_editorLayer || !editorUI->m_editorLayer->m_editorUI) {
         this->die();
         return;
     }
@@ -28,7 +47,7 @@ void PopupReopener::check(float) {
     bool isSettingsOpen = false;
     if (auto scene = CCDirector::sharedDirector()->getRunningScene()) {
         for (auto node : CCArrayExt<CCNode*>(scene->getChildren())) {
-            if (dynamic_cast<FLAlertLayer*>(node) && node->getZOrder() >= 100) {
+            if (typeinfo_cast<FLAlertLayer*>(node) && node->getZOrder() >= 100) {
                 isSettingsOpen = true;
                 break;
             }
@@ -36,7 +55,7 @@ void PopupReopener::check(float) {
     }
 
     if (!isSettingsOpen) {
-        StartPosPopup::create(m_editorUI)->show();
+        StartPosPopup::create(editorUI)->show();
         this->die();
     }
 }
@@ -45,7 +64,7 @@ void PopupReopener::die() {
     CCDirector::sharedDirector()->getScheduler()->unscheduleSelector(
         schedule_selector(PopupReopener::check), this
     );
-    this->autorelease();
+    this->release();
 }
 
 
@@ -67,30 +86,39 @@ bool SpeedPopup::init(StartPosObject* sp, StartPosPopup* parent) {
     this->setTitle("Select Speed");
 
     auto menu = CCMenu::create();
-    menu->setContentSize(m_mainLayer->getContentSize());
-    menu->setPosition({0, 0});
+    menu->setContentSize({m_mainLayer->getContentSize().width, 60.f});
+    menu->setPosition(m_mainLayer->getContentSize() / 2.f + CCPoint{0.f, -10.f});
+    menu->setID("speed-menu");
     m_mainLayer->addChild(menu);
 
-    float spacing = 60.f;
-    float startX = m_mainLayer->getContentSize().width / 2.f - (spacing * 2);
-    
     for (int i = 0; i < 5; i++) {
         int realID = (i == 0) ? 1 : (i == 1) ? 0 : i;
 
         auto spr = CCSprite::createWithSpriteFrameName(getSpeedPortal(static_cast<Speed>(realID)));
+        spr->setScale(0.8f);
         auto btn = CCMenuItemSpriteExtra::create(spr, this, menu_selector(SpeedPopup::onSelect));
         btn->setTag(realID);
-        btn->setPosition({startX + i * spacing, m_mainLayer->getContentSize().height / 2.f - 10.f});
-        btn->setID(fmt::format("speed-btn-{}"_spr, realID).c_str());
+        btn->setID(fmt::format("speed-btn-{}", realID).c_str());
         menu->addChild(btn);
     }
+    
+    menu->setLayout(RowLayout::create()
+        ->setGap(20.f)
+        ->setAxisAlignment(AxisAlignment::Center)
+    );
+    menu->updateLayout();
+    
     return true;
 }
 
 void SpeedPopup::onSelect(CCObject* sender) {
-    if (m_sp && m_sp->m_startSettings) {
-        m_sp->m_startSettings->m_startSpeed = static_cast<Speed>(sender->getTag());
-        m_parent->refreshList(true);
+    if (auto sp = m_sp.lock()) {
+        if (sp->m_startSettings) {
+            sp->m_startSettings->m_startSpeed = static_cast<Speed>(sender->getTag());
+        }
+        if (auto parent = m_parent.lock()) {
+            parent->refreshList(true);
+        }
     }
     this->onClose(nullptr);
 }
@@ -114,29 +142,37 @@ bool ModePopup::init(StartPosObject* sp, StartPosPopup* parent) {
     this->setTitle("Select Gamemode");
 
     auto menu = CCMenu::create();
-    menu->setContentSize(m_mainLayer->getContentSize());
-    menu->setPosition({0, 0});
+    menu->setContentSize({m_mainLayer->getContentSize().width, 60.f});
+    menu->setPosition(m_mainLayer->getContentSize() / 2.f + CCPoint{0.f, -10.f});
+    menu->setID("mode-menu");
     m_mainLayer->addChild(menu);
 
-    float spacing = 42.f;
-    float startX = m_mainLayer->getContentSize().width / 2.f - (spacing * 3.5f);
-    
     for (int i = 0; i < 8; i++) {
         auto spr = CCSprite::createWithSpriteFrameName(getModePortal(i));
         spr->setScale(0.8f);
         auto btn = CCMenuItemSpriteExtra::create(spr, this, menu_selector(ModePopup::onSelect));
         btn->setTag(i);
-        btn->setPosition({startX + i * spacing, m_mainLayer->getContentSize().height / 2.f - 10.f});
-        btn->setID(fmt::format("mode-btn-{}"_spr, i).c_str());
+        btn->setID(fmt::format("mode-btn-{}", i).c_str());
         menu->addChild(btn);
     }
+    
+    menu->setLayout(RowLayout::create()
+        ->setGap(10.f)
+        ->setAxisAlignment(AxisAlignment::Center)
+    );
+    menu->updateLayout();
+    
     return true;
 }
 
 void ModePopup::onSelect(CCObject* sender) {
-    if (m_sp && m_sp->m_startSettings) {
-        m_sp->m_startSettings->m_startMode = sender->getTag();
-        m_parent->refreshList(true);
+    if (auto sp = m_sp.lock()) {
+        if (sp->m_startSettings) {
+            sp->m_startSettings->m_startMode = sender->getTag();
+        }
+        if (auto parent = m_parent.lock()) {
+            parent->refreshList(true);
+        }
     }
     this->onClose(nullptr);
 }
@@ -164,37 +200,40 @@ bool StartPosPopup::setup(EditorUI* editorUI) {
     m_scrollLayer = ScrollLayer::create({sw, sh});
     m_scrollLayer->m_cutContent = true;
     m_scrollLayer->setPosition({(bg.width - sw) / 2.f, 42.f});
-    m_scrollLayer->setID("start-pos-scroll"_spr);
+    m_scrollLayer->setID("start-pos-scroll");
     m_bgSprite->addChild(m_scrollLayer);
 
     auto infoMenu = CCMenu::create();
     infoMenu->setPosition({bg.width - 20.f, bg.height - 20.f});
-    infoMenu->setID("info-menu"_spr);
+    infoMenu->setID("info-menu");
     m_bgSprite->addChild(infoMenu);
 
     auto infoSpr = CCSprite::createWithSpriteFrameName("GJ_infoIcon_001.png");
     infoSpr->setScale(0.8f);
     auto infoBtn = CCMenuItemSpriteExtra::create(infoSpr, this, menu_selector(StartPosPopup::onInfo));
+    infoBtn->setID("info-btn");
     infoMenu->addChild(infoBtn);
 
     refreshList();
     if (s_hasScroll) m_scrollLayer->m_contentLayer->setPositionY(s_savedScroll);
 
     auto bar = CCMenu::create();
-    bar->setContentSize({sw, 22.f});
+    bar->setContentSize({sw, 35.f});
     bar->ignoreAnchorPointForPosition(false);
     bar->setAnchorPoint({0.5f, 0.5f});
-    bar->setPosition({bg.width / 2.f, 28.f});
-    bar->setID("bottom-bar"_spr);
+    bar->setPosition({bg.width / 2.f, 30.f});
+    bar->setID("bottom-bar");
     m_bgSprite->addChild(bar);
 
-    auto mkBtn = [&](const char* t, const char* s, SEL_MenuHandler cb) {
+    auto mkBtn = [&](const char* t, const char* s, SEL_MenuHandler cb, const char* id) {
         auto sp = ButtonSprite::create(t, "bigFont.fnt", s, 0.6f);
         sp->setScale(0.4f);
-        return CCMenuItemSpriteExtra::create(sp, this, cb);
+        auto btn = CCMenuItemSpriteExtra::create(sp, this, cb);
+        btn->setID(id);
+        return btn;
     };
-    bar->addChild(mkBtn("Enable All",  "GJ_button_01.png", menu_selector(StartPosPopup::onEnableAll)));
-    bar->addChild(mkBtn("Disable All", "GJ_button_06.png", menu_selector(StartPosPopup::onDisableAll)));
+    bar->addChild(mkBtn("Enable All",  "GJ_button_01.png", menu_selector(StartPosPopup::onEnableAll), "enable-all-btn"));
+    bar->addChild(mkBtn("Disable All", "GJ_button_06.png", menu_selector(StartPosPopup::onDisableAll), "disable-all-btn"));
     bar->setLayout(RowLayout::create()->setGap(8.f)->setAxisAlignment(AxisAlignment::Center));
     bar->updateLayout();
 
@@ -203,13 +242,14 @@ bool StartPosPopup::setup(EditorUI* editorUI) {
     refreshMenu->ignoreAnchorPointForPosition(false);
     refreshMenu->setAnchorPoint({1.f, 0.f});
     refreshMenu->setPosition({bg.width - 8.f, 8.f});
-    refreshMenu->setID("refresh-menu"_spr);
+    refreshMenu->setID("refresh-menu");
     m_bgSprite->addChild(refreshMenu);
 
     auto refreshSpr = CCSprite::createWithSpriteFrameName("GJ_updateBtn_001.png");
     refreshSpr->setScale(0.5f);
     auto rb = CCMenuItemSpriteExtra::create(refreshSpr, this, menu_selector(StartPosPopup::onRefresh));
     rb->setPosition({15.f, 15.f});
+    rb->setID("refresh-btn");
     refreshMenu->addChild(rb);
 
     return true;
@@ -240,7 +280,7 @@ CCNode* StartPosPopup::createCard(StartPosObject* sp, size_t idx, float w) {
     auto card = CCNode::create();
     card->setContentSize({w, h});
     card->setAnchorPoint({0.f, 0.5f});
-    card->setID(fmt::format("start-pos-card-{}"_spr, idx).c_str());
+    card->setID(fmt::format("start-pos-card-{}", idx).c_str());
 
     auto settings = sp->m_startSettings;
     bool off = settings ? settings->m_disableStartPos : false;
@@ -251,6 +291,7 @@ CCNode* StartPosPopup::createCard(StartPosObject* sp, size_t idx, float w) {
     panel->setPosition({w / 2.f, h / 2.f});
     panel->setColor({0, 0, 0});
     panel->setOpacity(120);
+    panel->setID("card-bg");
     card->addChild(panel, -1);
 
     if (off) {
@@ -258,6 +299,7 @@ CCNode* StartPosPopup::createCard(StartPosObject* sp, size_t idx, float w) {
         redOv->setAnchorPoint({0.5f, 0.5f});
         redOv->ignoreAnchorPointForPosition(false);
         redOv->setPosition({w / 2.f, h / 2.f});
+        redOv->setID("disabled-overlay");
         card->addChild(redOv, 0);
     }
 
@@ -268,7 +310,7 @@ CCNode* StartPosPopup::createCard(StartPosObject* sp, size_t idx, float w) {
     menu->setPosition({0.f, 0.f});
     menu->setAnchorPoint({0.f, 0.f});
     menu->ignoreAnchorPointForPosition(false);
-    menu->setID(fmt::format("card-menu-{}"_spr, idx).c_str());
+    menu->setID(fmt::format("card-menu-{}", idx).c_str());
     card->addChild(menu);
 
     auto placeholder = fmt::format("Start Pos {}", idx + 1);
@@ -277,7 +319,7 @@ CCNode* StartPosPopup::createCard(StartPosObject* sp, size_t idx, float w) {
     nameInput->setAnchorPoint({0.5f, 0.5f});
     nameInput->setPosition({w / 2.f, h - 14.f});
     nameInput->setMaxCharCount(24);
-    nameInput->setID(fmt::format("name-input-{}"_spr, idx).c_str());
+    nameInput->setID(fmt::format("name-input-{}", idx).c_str());
 
     nameInput->hideBG();
 
@@ -286,42 +328,57 @@ CCNode* StartPosPopup::createCard(StartPosObject* sp, size_t idx, float w) {
         nameInput->setString(savedName);
     }
 
-    nameInput->setCallback([sp](const std::string& text) {
-        setStartPosName(sp, text);
+    auto weakSp = WeakRef(sp);
+    nameInput->setCallback([weakSp](const std::string& text) {
+        if (auto sp = weakSp.lock()) {
+            setStartPosName(sp, text);
+        }
     });
 
     card->addChild(nameInput);
 
     if (settings) {
-        float topY = 46.f;
-        float botY = 18.f;
-
         auto portalsBg = CCScale9Sprite::create("square02_small.png");
         portalsBg->setContentSize({90.f, 50.f});
         portalsBg->setPosition({60.f, h / 2.f});
         portalsBg->setColor({0, 0, 0});
         portalsBg->setOpacity(120);
+        portalsBg->setID("portals-bg");
         card->addChild(portalsBg, -1);
+
+        auto topMenu = CCMenu::create();
+        topMenu->setContentSize({90.f, 25.f});
+        topMenu->setPosition({60.f, h / 2.f + 12.f});
+        topMenu->setID("portals-top-menu");
+        topMenu->setLayout(RowLayout::create()->setGap(10.f));
+        card->addChild(topMenu);
 
         auto spSpr = CCSprite::createWithSpriteFrameName(getSpeedPortal(settings->m_startSpeed));
         spSpr->setScale(0.28f);
         spSpr->setOpacity(alpha);
         auto spBtn = CCMenuItemSpriteExtra::create(spSpr, this, menu_selector(StartPosPopup::onSpeedPopup));
-        spBtn->setUserObject(sp);
-        spBtn->setPosition({45.f, topY});
+        spBtn->setUserObject(StartPosWrapper::create(sp));
         spBtn->m_scaleMultiplier = 1.15f;
-        spBtn->setID("speed-btn"_spr);
-        menu->addChild(spBtn);
+        spBtn->setID("speed-btn");
+        topMenu->addChild(spBtn);
 
         auto gmSpr = CCSprite::createWithSpriteFrameName(getModePortal(settings->m_startMode));
         gmSpr->setScale(0.28f);
         gmSpr->setOpacity(alpha);
         auto gmBtn = CCMenuItemSpriteExtra::create(gmSpr, this, menu_selector(StartPosPopup::onModePopup));
-        gmBtn->setUserObject(sp);
-        gmBtn->setPosition({75.f, topY});
+        gmBtn->setUserObject(StartPosWrapper::create(sp));
         gmBtn->m_scaleMultiplier = 1.15f;
-        gmBtn->setID("mode-btn"_spr);
-        menu->addChild(gmBtn);
+        gmBtn->setID("mode-btn");
+        topMenu->addChild(gmBtn);
+        
+        topMenu->updateLayout();
+
+        auto botMenu = CCMenu::create();
+        botMenu->setContentSize({90.f, 25.f});
+        botMenu->setPosition({60.f, h / 2.f - 12.f});
+        botMenu->setID("portals-bot-menu");
+        botMenu->setLayout(RowLayout::create()->setGap(8.f));
+        card->addChild(botMenu);
 
         float subScale = 0.18f;
 
@@ -330,33 +387,32 @@ CCNode* StartPosPopup::createCard(StartPosObject* sp, size_t idx, float w) {
         miniSpr->setScale(subScale);
         miniSpr->setOpacity(alpha);
         auto btnMini = CCMenuItemSpriteExtra::create(miniSpr, this, menu_selector(StartPosPopup::onToggleMini));
-        btnMini->setUserObject(sp);
-        btnMini->setPosition({30.f, botY}); 
+        btnMini->setUserObject(StartPosWrapper::create(sp));
         btnMini->m_scaleMultiplier = 1.15f;
-        btnMini->setID("mini-btn"_spr);
-        menu->addChild(btnMini);
+        btnMini->setID("mini-btn");
+        botMenu->addChild(btnMini);
 
         auto dualSpr = CCSprite::createWithSpriteFrameName(
             settings->m_startDual ? "portal_11_front_001.png" : "portal_12_front_001.png");
         dualSpr->setScale(subScale);
         dualSpr->setOpacity(alpha);
         auto btnDual = CCMenuItemSpriteExtra::create(dualSpr, this, menu_selector(StartPosPopup::onToggleDual));
-        btnDual->setUserObject(sp);
-        btnDual->setPosition({60.f, botY}); 
+        btnDual->setUserObject(StartPosWrapper::create(sp));
         btnDual->m_scaleMultiplier = 1.15f;
-        btnDual->setID("dual-btn"_spr);
-        menu->addChild(btnDual);
+        btnDual->setID("dual-btn");
+        botMenu->addChild(btnDual);
 
         auto flipSpr = CCSprite::createWithSpriteFrameName(
             settings->m_isFlipped ? "portal_02_front_001.png" : "portal_01_front_001.png");
         flipSpr->setScale(subScale);
         flipSpr->setOpacity(alpha);
         auto btnFlip = CCMenuItemSpriteExtra::create(flipSpr, this, menu_selector(StartPosPopup::onToggleFlipGravity));
-        btnFlip->setUserObject(sp);
-        btnFlip->setPosition({90.f, botY}); 
+        btnFlip->setUserObject(StartPosWrapper::create(sp));
         btnFlip->m_scaleMultiplier = 1.15f;
-        btnFlip->setID("flip-gravity-btn"_spr);
-        menu->addChild(btnFlip);
+        btnFlip->setID("flip-gravity-btn");
+        botMenu->addChild(btnFlip);
+        
+        botMenu->updateLayout();
     }
 
     auto pos = sp->getPosition();
@@ -366,23 +422,31 @@ CCNode* StartPosPopup::createCard(StartPosObject* sp, size_t idx, float w) {
     posLbl->setAnchorPoint({0.5f, 0.5f});
     posLbl->setPosition({w / 2.f, h - 23.f});
     posLbl->setColor({120, 120, 120});
+    posLbl->setID("pos-label");
     card->addChild(posLbl);
 
-    float listBtnY = h / 2.f;
+    auto actionsMenu = CCMenu::create();
+    actionsMenu->setContentSize({60.f, h});
+    actionsMenu->setPosition({w - 85.f, h / 2.f});
+    actionsMenu->setID("actions-menu");
+    actionsMenu->setLayout(ColumnLayout::create()->setGap(4.f)->setAxisReverse(true));
+    card->addChild(actionsMenu);
 
     auto goSpr = ButtonSprite::create("Go To", "bigFont.fnt", "GJ_button_04.png", 0.6f);
     goSpr->setScale(0.35f);
     auto goBtn = CCMenuItemSpriteExtra::create(goSpr, this, menu_selector(StartPosPopup::onGoTo));
-    goBtn->setUserObject(sp);
-    goBtn->setPosition({w - 85.f, listBtnY + 14.f});
-    menu->addChild(goBtn);
+    goBtn->setUserObject(StartPosWrapper::create(sp));
+    goBtn->setID("go-to-btn");
+    actionsMenu->addChild(goBtn);
 
     auto editSpr = ButtonSprite::create("Edit", "bigFont.fnt", "GJ_button_02.png", 0.6f);
     editSpr->setScale(0.35f);
     auto editBtn = CCMenuItemSpriteExtra::create(editSpr, this, menu_selector(StartPosPopup::onEdit));
-    editBtn->setUserObject(sp);
-    editBtn->setPosition({w - 85.f, listBtnY - 12.f});
-    menu->addChild(editBtn);
+    editBtn->setUserObject(StartPosWrapper::create(sp));
+    editBtn->setID("edit-btn");
+    actionsMenu->addChild(editBtn);
+    
+    actionsMenu->updateLayout();
 
     auto tLbl = CCLabelBMFont::create(off ? "Off" : "On", "bigFont.fnt");
     tLbl->setScale(0.55f);
@@ -391,8 +455,9 @@ CCNode* StartPosPopup::createCard(StartPosObject* sp, size_t idx, float w) {
         geode::CircleBaseSize::Medium);
     tSpr->setScale(0.7f);
     auto tBtn = CCMenuItemSpriteExtra::create(tSpr, this, menu_selector(StartPosPopup::onToggle));
-    tBtn->setUserObject(sp);
-    tBtn->setPosition({w - 32.f, listBtnY});
+    tBtn->setUserObject(StartPosWrapper::create(sp));
+    tBtn->setPosition({w - 32.f, h / 2.f});
+    tBtn->setID("toggle-btn");
     menu->addChild(tBtn);
 
     return card;
@@ -411,12 +476,19 @@ void StartPosPopup::refreshList(bool keep) {
     auto content = m_scrollLayer->m_contentLayer;
     content->removeAllChildren();
 
-    auto objects = m_editorUI->m_editorLayer->m_objects;
+    auto editorUI = m_editorUI.lock();
+    if (!editorUI) return;
+    auto objects = editorUI->m_editorLayer->m_objects;
     std::vector<StartPosObject*> sps;
     if (objects) {
         for (int i = 0; i < objects->count(); i++) {
-            auto o = static_cast<GameObject*>(objects->objectAtIndex(i));
-            if (o && o->m_objectID == 31) sps.push_back(static_cast<StartPosObject*>(o));
+            if (auto o = typeinfo_cast<GameObject*>(objects->objectAtIndex(i))) {
+                if (o->m_objectID == 31) {
+                    if (auto sp = typeinfo_cast<StartPosObject*>(o)) {
+                        sps.push_back(sp);
+                    }
+                }
+            }
         }
     }
 
@@ -456,7 +528,7 @@ void StartPosPopup::refreshList(bool keep) {
 }
 
 void StartPosPopup::onToggle(CCObject* s) {
-    auto sp = static_cast<StartPosObject*>(static_cast<CCNode*>(s)->getUserObject());
+    auto sp = getStartPosFromSender(s);
     if (sp && sp->m_startSettings) {
         sp->m_startSettings->m_disableStartPos = !sp->m_startSettings->m_disableStartPos;
         refreshList(true);
@@ -464,41 +536,48 @@ void StartPosPopup::onToggle(CCObject* s) {
 }
 
 void StartPosPopup::onGoTo(CCObject* s) {
-    auto sp = static_cast<StartPosObject*>(static_cast<CCNode*>(s)->getUserObject());
-    if (!sp || !m_editorUI) return;
+    auto sp = getStartPosFromSender(s);
+    auto editorUI = m_editorUI.lock();
+    if (!sp || !editorUI) return;
     this->onClose(nullptr);
-    m_editorUI->selectObject(sp, true);
+    editorUI->selectObject(sp, true);
     auto ws = CCDirector::sharedDirector()->getWinSize();
-    auto ol = m_editorUI->m_editorLayer->m_objectLayer;
+    auto ol = editorUI->m_editorLayer->m_objectLayer;
     float sc = ol->getScale();
     auto lp = ol->getPosition();
-    m_editorUI->moveGamelayer({
+    editorUI->moveGamelayer({
         -sp->getPositionX()*sc + ws.width/2.f - lp.x,
         -sp->getPositionY()*sc + ws.height/2.f - lp.y
     });
 }
 
 void StartPosPopup::onEdit(CCObject* s) {
-    auto sp = static_cast<StartPosObject*>(static_cast<CCNode*>(s)->getUserObject());
-    if (!sp || !m_editorUI) return;
-    auto editor = m_editorUI;
+    auto sp = getStartPosFromSender(s);
+    auto editorUI = m_editorUI.lock();
+    if (!sp || !editorUI) return;
     this->onClose(nullptr);
-    editor->selectObject(sp, true);
-    editor->editObject(sp);
-    PopupReopener::create(editor)->start();
+    editorUI->selectObject(sp, true);
+    editorUI->editObject(sp);
+    PopupReopener::create(editorUI)->start();
 }
 
 void StartPosPopup::onEnableAll(CCObject*) { setAll(false); }
 void StartPosPopup::onDisableAll(CCObject*) { setAll(true); }
 
 void StartPosPopup::setAll(bool disable) {
-    auto objects = m_editorUI->m_editorLayer->m_objects;
+    auto editorUI = m_editorUI.lock();
+    if (!editorUI) return;
+    auto objects = editorUI->m_editorLayer->m_objects;
     if (!objects) return;
     for (int i = 0; i < objects->count(); i++) {
-        auto o = static_cast<GameObject*>(objects->objectAtIndex(i));
-        if (o && o->m_objectID == 31) {
-            auto sp = static_cast<StartPosObject*>(o);
-            if (sp->m_startSettings) sp->m_startSettings->m_disableStartPos = disable;
+        if (auto o = typeinfo_cast<GameObject*>(objects->objectAtIndex(i))) {
+            if (o->m_objectID == 31) {
+                if (auto sp = typeinfo_cast<StartPosObject*>(o)) {
+                    if (sp->m_startSettings) {
+                        sp->m_startSettings->m_disableStartPos = disable;
+                    }
+                }
+            }
         }
     }
     refreshList(true);
@@ -507,7 +586,7 @@ void StartPosPopup::setAll(bool disable) {
 void StartPosPopup::onRefresh(CCObject*) { refreshList(true); }
 
 void StartPosPopup::onToggleMini(CCObject* s) {
-    auto sp = static_cast<StartPosObject*>(static_cast<CCNode*>(s)->getUserObject());
+    auto sp = getStartPosFromSender(s);
     if (sp && sp->m_startSettings) {
         sp->m_startSettings->m_startMini = !sp->m_startSettings->m_startMini;
         refreshList(true);
@@ -515,7 +594,7 @@ void StartPosPopup::onToggleMini(CCObject* s) {
 }
 
 void StartPosPopup::onToggleDual(CCObject* s) {
-    auto sp = static_cast<StartPosObject*>(static_cast<CCNode*>(s)->getUserObject());
+    auto sp = getStartPosFromSender(s);
     if (sp && sp->m_startSettings) {
         sp->m_startSettings->m_startDual = !sp->m_startSettings->m_startDual;
         refreshList(true);
@@ -523,7 +602,7 @@ void StartPosPopup::onToggleDual(CCObject* s) {
 }
 
 void StartPosPopup::onToggleFlipGravity(CCObject* s) {
-    auto sp = static_cast<StartPosObject*>(static_cast<CCNode*>(s)->getUserObject());
+    auto sp = getStartPosFromSender(s);
     if (sp && sp->m_startSettings) {
         sp->m_startSettings->m_isFlipped = !sp->m_startSettings->m_isFlipped;
         refreshList(true);
@@ -531,13 +610,13 @@ void StartPosPopup::onToggleFlipGravity(CCObject* s) {
 }
 
 void StartPosPopup::onSpeedPopup(CCObject* s) {
-    auto sp = static_cast<StartPosObject*>(static_cast<CCNode*>(s)->getUserObject());
+    auto sp = getStartPosFromSender(s);
     if (!sp) return;
     SpeedPopup::create(sp, this)->show();
 }
 
 void StartPosPopup::onModePopup(CCObject* s) {
-    auto sp = static_cast<StartPosObject*>(static_cast<CCNode*>(s)->getUserObject());
+    auto sp = getStartPosFromSender(s);
     if (!sp) return;
     ModePopup::create(sp, this)->show();
 }

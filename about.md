@@ -14,4 +14,4 @@ No more scrolling through the editor trying to find the start positions you want
 
 ## How to Use
 
-In the editor, press the button located between the **playtest** and **playback** buttons to open the Start Position Viewer panel.
+In the editor, press the custom button in the playtest menu (next to the **playtest** and **playback** buttons) to open the Start Position Viewer panel.

@@ -8,9 +8,15 @@
 
 using namespace geode::prelude;
 
+class StartPosWrapper : public cocos2d::CCObject {
+public:
+    WeakRef<StartPosObject> m_sp;
+    static StartPosWrapper* create(StartPosObject* sp);
+};
+
 class StartPosPopup : public geode::Popup {
 protected:
-    EditorUI* m_editorUI = nullptr;
+    WeakRef<EditorUI> m_editorUI;
     ScrollLayer* m_scrollLayer = nullptr;
     float m_savedY = 0.f;
 
@@ -49,8 +55,8 @@ public:
 
 class SpeedPopup : public geode::Popup {
 protected:
-    StartPosObject* m_sp;
-    StartPosPopup* m_parent;
+    WeakRef<StartPosObject> m_sp;
+    WeakRef<StartPosPopup> m_parent;
 
     bool init(StartPosObject* sp, StartPosPopup* parent);
     void onSelect(CCObject* sender);
@@ -61,8 +67,8 @@ public:
 
 class ModePopup : public geode::Popup {
 protected:
-    StartPosObject* m_sp;
-    StartPosPopup* m_parent;
+    WeakRef<StartPosObject> m_sp;
+    WeakRef<StartPosPopup> m_parent;
 
     bool init(StartPosObject* sp, StartPosPopup* parent);
     void onSelect(CCObject* sender);
@@ -72,7 +78,7 @@ public:
 };
 
 class PopupReopener : public CCNode {
-    EditorUI* m_editorUI;
+    WeakRef<EditorUI> m_editorUI;
 public:
     static PopupReopener* create(EditorUI* e);
     void start();

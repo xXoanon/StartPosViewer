@@ -1,3 +1,9 @@
+# 1.1.2
+- Fixed a crash that happened when a start position was deleted in the editor while its settings menu was still open.
+- Rewrote memory management using weak references so the mod doesn't crash on editor exit.
+- Replaced manual positioning of the editor button with Geodes layout system. It now sits perfectly next to the playtest and playback buttons and scales with them.
+- Cleaned up string IDs and removed unnecessary _spr prefixes.
+
 # 1.1.1
 - Added a counter to the panel that displays the total number of start positions in the level.
 
