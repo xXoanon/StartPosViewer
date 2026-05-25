@@ -1,3 +1,10 @@
+# 1.2.0
+- Added `cvolton.level-id-api` as a dependency, fixing the issue where Start Position names were lost in certain conditions.
+- Improved performance when toggling Start Positions and clicking "Enable All" / "Disable All" by caching the Start Position objects upon opening the menu, instead of iterating over every single object in the level.
+- Removed `typeinfo_cast`s across the codebase to save on resources.
+- Using `CCScene::get()` instead of `getRunningScene()`.
+- Removed unnecessary hook priority code.
+
 # 1.1.2
 - Fixed a crash that happened when a start position was deleted in the editor while its settings menu was still open.
 - Rewrote memory management using weak references so the mod doesn't crash on editor exit.

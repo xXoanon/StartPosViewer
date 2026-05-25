@@ -22,6 +22,7 @@ protected:
 
     static float s_savedScroll;
     static bool s_hasScroll;
+    std::vector<StartPosObject*> m_startPositions;
 
     bool setup(EditorUI* editorUI);
     void onClose(CCObject* s) override;

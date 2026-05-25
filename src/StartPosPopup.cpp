@@ -45,7 +45,7 @@ void PopupReopener::check(float) {
     }
     
     bool isSettingsOpen = false;
-    if (auto scene = CCDirector::sharedDirector()->getRunningScene()) {
+    if (auto scene = CCScene::get()) {
         for (auto node : CCArrayExt<CCNode*>(scene->getChildren())) {
             if (typeinfo_cast<FLAlertLayer*>(node) && node->getZOrder() >= 100) {
                 isSettingsOpen = true;
@@ -213,6 +213,15 @@ bool StartPosPopup::setup(EditorUI* editorUI) {
     auto infoBtn = CCMenuItemSpriteExtra::create(infoSpr, this, menu_selector(StartPosPopup::onInfo));
     infoBtn->setID("info-btn");
     infoMenu->addChild(infoBtn);
+
+    m_startPositions.clear();
+    if (editorUI->m_editorLayer && editorUI->m_editorLayer->m_objects) {
+        for (auto* o : CCArrayExt<GameObject*>(editorUI->m_editorLayer->m_objects)) {
+            if (o->m_objectID == 31) {
+                m_startPositions.push_back(static_cast<StartPosObject*>(o));
+            }
+        }
+    }
 
     refreshList();
     if (s_hasScroll) m_scrollLayer->m_contentLayer->setPositionY(s_savedScroll);
@@ -478,19 +487,7 @@ void StartPosPopup::refreshList(bool keep) {
 
     auto editorUI = m_editorUI.lock();
     if (!editorUI) return;
-    auto objects = editorUI->m_editorLayer->m_objects;
-    std::vector<StartPosObject*> sps;
-    if (objects) {
-        for (int i = 0; i < objects->count(); i++) {
-            if (auto o = typeinfo_cast<GameObject*>(objects->objectAtIndex(i))) {
-                if (o->m_objectID == 31) {
-                    if (auto sp = typeinfo_cast<StartPosObject*>(o)) {
-                        sps.push_back(sp);
-                    }
-                }
-            }
-        }
-    }
+    auto& sps = m_startPositions;
 
     float cardH = 65.f;
     float gap = 5.f;
@@ -567,17 +564,9 @@ void StartPosPopup::onDisableAll(CCObject*) { setAll(true); }
 void StartPosPopup::setAll(bool disable) {
     auto editorUI = m_editorUI.lock();
     if (!editorUI) return;
-    auto objects = editorUI->m_editorLayer->m_objects;
-    if (!objects) return;
-    for (int i = 0; i < objects->count(); i++) {
-        if (auto o = typeinfo_cast<GameObject*>(objects->objectAtIndex(i))) {
-            if (o->m_objectID == 31) {
-                if (auto sp = typeinfo_cast<StartPosObject*>(o)) {
-                    if (sp->m_startSettings) {
-                        sp->m_startSettings->m_disableStartPos = disable;
-                    }
-                }
-            }
+    for (auto sp : m_startPositions) {
+        if (sp->m_startSettings) {
+            sp->m_startSettings->m_disableStartPos = disable;
         }
     }
     refreshList(true);

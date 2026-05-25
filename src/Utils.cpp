@@ -25,23 +25,17 @@ const char* getModePortal(int mode) {
     }
 }
 
+#include <cvolton.level-id-api/include/EditorIDs.hpp>
+
 std::string getNameKey(StartPosObject* sp) {
     auto p = sp->getPosition();
     int levelID = 0;
-    int levelIndex = 0;
-    std::string name = "";
     if (auto editor = LevelEditorLayer::get()) {
         if (auto level = editor->m_level) {
-            levelID = level->m_levelID;
-            levelIndex = level->m_levelIndex;
-            name = level->m_levelName;
+            levelID = EditorIDs::getID(level);
         }
     }
-    if (levelID > 0) {
-        return fmt::format("sp_name_{}_{:.0f}_{:.0f}", levelID, p.x, p.y);
-    } else {
-        return fmt::format("sp_name_local_{}_{}_{:.0f}_{:.0f}", levelIndex, name, p.x, p.y);
-    }
+    return fmt::format("sp_name_{}_{:.0f}_{:.0f}", levelID, p.x, p.y);
 }
 
 void setStartPosName(StartPosObject* sp, std::string const& name) {

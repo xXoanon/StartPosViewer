@@ -5,11 +5,7 @@
 using namespace geode::prelude;
 
 class $modify(StartPosEditorUI, EditorUI) {
-    static void onModify(auto& self) {
-        if (!self.setHookPriorityAfterPost("EditorUI::init", "geode.node-ids")) {
-            log::warn("Failed to set hook priority after geode.node-ids");
-        }
-    }
+
 
     struct Fields { 
         CCMenuItemSpriteExtra* m_spBtn = nullptr; 
