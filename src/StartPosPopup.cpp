@@ -1,5 +1,6 @@
 #include "StartPosPopup.hpp"
 #include "Utils.hpp"
+#include <algorithm>
 
 float StartPosPopup::s_savedScroll = 0.f;
 bool StartPosPopup::s_hasScroll = false;
@@ -199,7 +200,7 @@ bool StartPosPopup::setup(EditorUI* editorUI) {
 
     m_scrollLayer = ScrollLayer::create({sw, sh});
     m_scrollLayer->m_cutContent = true;
-    m_scrollLayer->setPosition({(bg.width - sw) / 2.f, 42.f});
+    m_scrollLayer->setPosition({bg.width / 2.f, 42.f + sh / 2.f});
     m_scrollLayer->setID("start-pos-scroll");
     m_bgSprite->addChild(m_scrollLayer);
 
@@ -214,14 +215,7 @@ bool StartPosPopup::setup(EditorUI* editorUI) {
     infoBtn->setID("info-btn");
     infoMenu->addChild(infoBtn);
 
-    m_startPositions.clear();
-    if (editorUI->m_editorLayer && editorUI->m_editorLayer->m_objects) {
-        for (auto* o : CCArrayExt<GameObject*>(editorUI->m_editorLayer->m_objects)) {
-            if (o->m_objectID == 31) {
-                m_startPositions.push_back(static_cast<StartPosObject*>(o));
-            }
-        }
-    }
+    loadStartPositions();
 
     refreshList();
     if (s_hasScroll) m_scrollLayer->m_contentLayer->setPositionY(s_savedScroll);
@@ -323,12 +317,12 @@ CCNode* StartPosPopup::createCard(StartPosObject* sp, size_t idx, float w) {
     card->addChild(menu);
 
     auto placeholder = fmt::format("Start Pos {}", idx + 1);
-    auto nameInput = TextInput::create(w * 0.45f, placeholder.c_str(), "bigFont.fnt");
+    auto nameInput = TextInput::create(w * 0.45f, placeholder, "bigFont.fnt");
     nameInput->setScale(0.48f);
     nameInput->setAnchorPoint({0.5f, 0.5f});
     nameInput->setPosition({w / 2.f, h - 14.f});
     nameInput->setMaxCharCount(24);
-    nameInput->setID(fmt::format("name-input-{}", idx).c_str());
+    nameInput->setID(fmt::format("name-input-{}", idx));
 
     nameInput->hideBG();
 
@@ -480,6 +474,18 @@ void StartPosPopup::restoreScroll() {
     m_scrollLayer->m_contentLayer->setPositionY(m_savedY);
 }
 
+void StartPosPopup::loadStartPositions() {
+    m_startPositions.clear();
+    auto editorUI = m_editorUI.lock();
+    if (editorUI && editorUI->m_editorLayer && editorUI->m_editorLayer->m_objects) {
+        for (auto* o : CCArrayExt<GameObject*>(editorUI->m_editorLayer->m_objects)) {
+            if (o->m_objectID == 31) {
+                m_startPositions.push_back(static_cast<StartPosObject*>(o));
+            }
+        }
+    }
+}
+
 void StartPosPopup::refreshList(bool keep) {
     if (keep) saveScroll();
     auto content = m_scrollLayer->m_contentLayer;
@@ -487,7 +493,14 @@ void StartPosPopup::refreshList(bool keep) {
 
     auto editorUI = m_editorUI.lock();
     if (!editorUI) return;
-    auto& sps = m_startPositions;
+
+    std::vector<StartPosObject*> sps;
+    sps.reserve(m_startPositions.size());
+    for (auto& ref : m_startPositions) {
+        if (auto sp = ref.lock()) {
+            sps.push_back(sp);
+        }
+    }
 
     float cardH = 65.f;
     float gap = 5.f;
@@ -564,15 +577,20 @@ void StartPosPopup::onDisableAll(CCObject*) { setAll(true); }
 void StartPosPopup::setAll(bool disable) {
     auto editorUI = m_editorUI.lock();
     if (!editorUI) return;
-    for (auto sp : m_startPositions) {
-        if (sp->m_startSettings) {
-            sp->m_startSettings->m_disableStartPos = disable;
+    for (auto& ref : m_startPositions) {
+        if (auto sp = ref.lock()) {
+            if (sp->m_startSettings) {
+                sp->m_startSettings->m_disableStartPos = disable;
+            }
         }
     }
     refreshList(true);
 }
 
-void StartPosPopup::onRefresh(CCObject*) { refreshList(true); }
+void StartPosPopup::onRefresh(CCObject*) {
+    loadStartPositions();
+    refreshList(true);
+}
 
 void StartPosPopup::onToggleMini(CCObject* s) {
     auto sp = getStartPosFromSender(s);

@@ -22,10 +22,9 @@ protected:
 
     static float s_savedScroll;
     static bool s_hasScroll;
-    std::vector<StartPosObject*> m_startPositions;
+    std::vector<WeakRef<StartPosObject>> m_startPositions;
 
     bool setup(EditorUI* editorUI);
-    void onClose(CCObject* s) override;
 
     void onInfo(CCObject*);
     void onToggle(CCObject* s);
@@ -42,6 +41,7 @@ protected:
     void onSpeedPopup(CCObject* s);
     void onModePopup(CCObject* s);
 
+    void loadStartPositions();
     void setAll(bool disable);
     void saveScroll();
     void restoreScroll();
@@ -50,6 +50,7 @@ protected:
 
 public:
     static StartPosPopup* create(EditorUI* e);
+    void onClose(CCObject* s) override;
     void refreshList(bool keep = false);
     void doRefresh();
 };

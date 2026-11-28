@@ -1,14 +1,14 @@
 {
-	"geode": "5.7.1",
+	"geode": "6.0.0",
 	"gd": {
-		"win": "2.2081",
-		"android": "2.2081",
-		"mac": "2.2081",
-		"ios": "2.2081"
+		"win": "2.2091",
+		"android": "2.2091",
+		"mac": "2.2091",
+		"ios": "2.2091"
 	},
 	"id": "d050.startpositionviewer",
 	"name": "Start Position Viewer",
-	"version": "v1.2.0",
+	"version": "v1.3.0",
 	"developer": "d050",
 	"description": "View and manage all start positions in the editor from a convenient panel.",
 	"tags": [
@@ -25,8 +25,7 @@
 		"url": "https://github.com/xXoanon/StartPosViewer/issues"
 	},
 	"dependencies": {
-		"geode.node-ids": ">=v1.20.0",
-		"cvolton.level-id-api": ">=2.0.0"
+		"geode.node-ids": ">=v1.24.0"
 	},
 	"resources": {
 		"sprites": [

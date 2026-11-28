@@ -10,7 +10,7 @@ No more scrolling through the editor trying to find the start positions you want
 
 - **View all start positions** sorted by their position in the level
 - **Enable/Disable** individual start positions or all at once
-- **Edit settings** change speed, gamemode, mini, dual, and mirror directly
+- **Edit settings** change speed, gamemode, mini, dual, and flip gravity directly
 - **Rename** custom names for every start pos
 - **Go To** instantly jump to any start position in the editor
 

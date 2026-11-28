@@ -24,9 +24,6 @@ class $modify(StartPosEditorUI, EditorUI) {
         btn->setID("start-pos-viewer-btn"_spr);
         m_fields->m_spBtn = btn;
 
-        auto playtestMenu = this->getChildByID("playtest-menu");
-        auto playbackMenu = this->getChildByID("playback-menu");
-
         auto createAndAddMenu = [&](CCPoint position) {
             auto startPosMenu = CCMenu::create();
             startPosMenu->setID("start-pos-viewer-menu"_spr);
@@ -39,23 +36,28 @@ class $modify(StartPosEditorUI, EditorUI) {
                     ->setGap(0.f)
             );
             startPosMenu->addChild(btn);
-            startPosMenu->setPosition(position + CCPoint{-10.f, 0.f});
+            startPosMenu->setPosition(position);
             startPosMenu->updateLayout();
             this->addChild(startPosMenu);
         };
 
-        if (playtestMenu && playbackMenu) {
-            auto mid = CCPoint{
-                (playtestMenu->getPositionX() + playbackMenu->getPositionX()) / 2.f,
-                (playtestMenu->getPositionY() + playbackMenu->getPositionY()) / 2.f
-            };
-            createAndAddMenu(mid);
+        auto getBtnPos = [&](CCNode* node) {
+            auto parent = node->getParent();
+            auto world = parent
+                ? parent->convertToWorldSpace(node->getPosition())
+                : node->getPosition();
+            return this->convertToNodeSpace(world);
+        };
+
+        if (m_playtestBtn && m_playbackBtn) {
+            auto ptPos = getBtnPos(m_playtestBtn);
+            auto pbPos = getBtnPos(m_playbackBtn);
+            createAndAddMenu({
+                (ptPos.x + pbPos.x) / 2.f + 25.f,
+                (ptPos.y + pbPos.y) / 2.f
+            });
         } else if (m_playtestBtn) {
-            auto parent = m_playtestBtn->getParent();
-            auto worldPos = parent
-                ? parent->convertToWorldSpace(m_playtestBtn->getPosition())
-                : m_playtestBtn->getPosition();
-            createAndAddMenu(this->convertToNodeSpace(worldPos));
+            createAndAddMenu(getBtnPos(m_playtestBtn) + CCPoint{25.f, 0.f});
         }
 
         return true;

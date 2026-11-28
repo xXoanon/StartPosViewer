@@ -1,3 +1,9 @@
+# 1.3.0
+- Updated to Geode v6.0.0 and Geometry Dash 2.2091.
+- Switched Start Position naming to use GD 2.2091's built-in Start Position name system.
+- Removed the `cvolton.level-id-api` dependency since it is no longer needed.
+- Fixed the refresh button not working sometimes.
+
 # 1.2.0
 - Added `cvolton.level-id-api` as a dependency, fixing the issue where Start Position names were lost in certain conditions.
 - Improved performance when toggling Start Positions and clicking "Enable All" / "Disable All" by caching the Start Position objects upon opening the menu, instead of iterating over every single object in the level.

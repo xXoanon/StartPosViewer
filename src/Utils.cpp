@@ -1,4 +1,5 @@
 #include "Utils.hpp"
+#include <Geode/utils/base64.hpp>
 
 const char* getSpeedPortal(Speed speed) {
     switch (speed) {
@@ -25,23 +26,18 @@ const char* getModePortal(int mode) {
     }
 }
 
-#include <cvolton.level-id-api/include/EditorIDs.hpp>
-
-std::string getNameKey(StartPosObject* sp) {
-    auto p = sp->getPosition();
-    int levelID = 0;
-    if (auto editor = LevelEditorLayer::get()) {
-        if (auto level = editor->m_level) {
-            levelID = EditorIDs::getID(level);
-        }
-    }
-    return fmt::format("sp_name_{}_{:.0f}_{:.0f}", levelID, p.x, p.y);
-}
-
 void setStartPosName(StartPosObject* sp, std::string const& name) {
-    Mod::get()->setSavedValue<std::string>(getNameKey(sp), name);
+    if (sp && sp->m_startSettings) {
+        sp->m_startSettings->m_startPosName = name.empty()
+            ? ""
+            : utils::base64::encode(name);
+    }
 }
 
 std::string getStartPosName(StartPosObject* sp) {
-    return Mod::get()->getSavedValue<std::string>(getNameKey(sp), "");
+    if (sp && sp->m_startSettings && !sp->m_startSettings->m_startPosName.empty()) {
+        auto const& raw = sp->m_startSettings->m_startPosName;
+        return utils::base64::decodeString(raw).unwrapOr(raw);
+    }
+    return "";
 }
